@@ -1785,8 +1785,9 @@ Views.renderGuardadas = function () {
       <span class="back" onclick="Router.go('home')">← Volver al inicio</span>
     </div>
     <div class="card">
-      <div class="search-bar">
+      <div class="search-bar search-bar-dual">
         <input id="cotSearch" placeholder="Buscar por N.°, cliente o asesor..." autocomplete="off">
+        <input id="cotProductSearch" placeholder="Buscar por producto o código..." autocomplete="off">
       </div>
       <div class="list-row head" id="cotHeaderRow">
         <span data-sort="numero">N.° <b class="sort-ic"></b></span>
@@ -1802,18 +1803,28 @@ Views.renderGuardadas = function () {
   let sortCol = "numero";
   let sortAsc = false;
   let currentSearch = "";
+  let currentProductSearch = "";
 
   function paint() {
     const list = document.getElementById("cotList");
     if (!list) return;
 
     let cots = DB.getCotizaciones().slice();
-    const q = norm(currentSearch);
+    const q = norm(currentSearch).trim();
     if (q) {
       cots = cots.filter(c =>
         (c.numero && norm(c.numero).includes(q)) ||
         (c.cliente && norm(c.cliente).includes(q)) ||
         (c.asesor && norm(c.asesor).includes(q))
+      );
+    }
+
+    const qp = norm(currentProductSearch).trim();
+    if (qp) {
+      cots = cots.filter(c =>
+        Array.isArray(c.items) && c.items.some(it =>
+          it && matchSearch((it.codigo || "") + " " + (it.descripcion || ""), qp)
+        )
       );
     }
 
@@ -1884,6 +1895,12 @@ Views.renderGuardadas = function () {
   const searchInput = document.getElementById("cotSearch");
   searchInput.addEventListener("input", e => {
     currentSearch = e.target.value;
+    paint();
+  });
+
+  const productSearchInput = document.getElementById("cotProductSearch");
+  productSearchInput.addEventListener("input", e => {
+    currentProductSearch = e.target.value;
     paint();
   });
 
