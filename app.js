@@ -2948,6 +2948,42 @@ const PdfBuilder = {
     return doc.output("blob");
   },
 
+  // Dibuja en el PDF los trazos del logo de la pantalla inicial (#logoMM):
+  // se ve nítido a cualquier tamaño y casi no pesa. Los trazos solo usan M, L, H, V, C y Z absolutos.
+  drawLogo(doc, x, y, maxW, maxH) {
+    const svg = document.getElementById("logoMM");
+    if (!svg) throw new Error("no se encontró el logo en la página");
+    const [vx, vy, vw, vh] = svg.getAttribute("viewBox").split(/\s+/).map(Number);
+    const k = Math.min(maxW / vw, maxH / vh);
+    const px = n => x + (n - vx) * k;
+    const py = n => y + (n - vy) * k;
+
+    svg.querySelectorAll("path").forEach(p => {
+      const tokens = p.getAttribute("d").match(/[a-zA-Z]|-?\d*\.?\d+/g);
+      const ops = [];
+      let cmd = "", cx = 0, cy = 0, i = 0;
+      const num = () => Number(tokens[i++]);
+      while (i < tokens.length) {
+        if (/[a-zA-Z]/.test(tokens[i])) cmd = tokens[i++];
+        if (cmd === "Z") { ops.push({ op: "h" }); continue; }
+        if (cmd === "C") {
+          const c = [num(), num(), num(), num(), num(), num()];
+          cx = c[4]; cy = c[5];
+          ops.push({ op: "c", c: c.map((n, j) => j % 2 ? py(n) : px(n)) });
+          continue;
+        }
+        if (cmd === "M" || cmd === "L") { cx = num(); cy = num(); }
+        else if (cmd === "H") cx = num();
+        else if (cmd === "V") cy = num();
+        else throw new Error("trazo no soportado: " + cmd);
+        ops.push({ op: cmd === "M" ? "m" : "l", c: [px(cx), py(cy)] });
+      }
+      doc.setFillColor(p.closest("[fill]").getAttribute("fill"));
+      doc.path(ops);
+      doc.fillEvenOdd();
+    });
+  },
+
   renderContent(doc, r) {
     const M = this.M;
     const pageW = this.PAGE_W;
@@ -2975,11 +3011,10 @@ const PdfBuilder = {
     // 1. ENCABEZADO: Logo + Información de la empresa
     const logoW = 120, logoH = 48;
     try {
-      if (typeof LOGO_B64 !== "undefined") {
-        // "FAST" comprime el logo sin perder calidad (PDF de ~2,1 MB a ~0,4 MB)
-        doc.addImage(LOGO_B64, "PNG", M, y + 2, logoW, logoH, undefined, "FAST");
-      }
-    } catch (e) {}
+      this.drawLogo(doc, M, y + 2, logoW, logoH);
+    } catch (e) {
+      console.warn("No se pudo dibujar el logo en el PDF:", e);
+    }
 
     const infoX = M + logoW + 12;
     doc.setFont("helvetica", "bold");
