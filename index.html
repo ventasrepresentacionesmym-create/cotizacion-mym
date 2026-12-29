@@ -215,6 +215,14 @@ input[type=number] {
 .list-row .n{font-family:var(--mono);font-weight:700;color:var(--teal-700);}
 @media(max-width:760px){.list-row{grid-template-columns:1fr 1fr;}.list-row span:nth-child(3){display:none;}}
 
+/* Pestañas de año en Cotizaciones guardadas */
+.year-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.year-tab{padding:9px 18px;border-radius:8px;border:1px solid var(--linea);background:#fff;color:var(--azul-950);font-size:14.5px;font-weight:700;cursor:pointer;transition:all .15s ease;}
+.year-tab span{margin-left:6px;font-size:12px;font-weight:600;color:var(--texto-suave);}
+.year-tab:hover{border-color:var(--azul-800);}
+.year-tab.active{background:var(--azul-950);border-color:var(--azul-950);color:#fff;}
+.year-tab.active span{color:#cbd5e1;}
+
 .search-bar{display:flex;gap:10px;margin-bottom:14px;}
 .search-bar input{flex:1;}
 @media(max-width:640px){.search-bar.search-bar-dual{flex-direction:column;}}
@@ -314,6 +322,6 @@ input[type=number] {
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261229_carpeta2027"></script>
+<script src="app.js?v=20261229_anios"></script>
 </body>
 </html>

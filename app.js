@@ -992,7 +992,7 @@ const Router = {
       if (shell) shell.classList.toggle("wide-nueva", view === "nueva");
       this.current = view;
       if (view === "nueva") Views.renderNueva(opts && opts.record);
-      if (view === "guardadas") Views.renderGuardadas();
+      if (view === "guardadas") Views.renderGuardadas(opts && opts.year);
       if (view === "asesores") Views.renderAsesores();
       if (view === "actualizar-excel") Views.renderActualizarExcel();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1689,7 +1689,14 @@ Views.renderAsesores = function () {
 };
 
 /* ---------- 📁 COTIZACIONES GUARDADAS (BÚSQUEDA Y FILTRO INTERACTIVO) ---------- */
-Views.renderGuardadas = function () {
+// Año al que pertenece una cotización: el de su número (C-2027-15 → 2027)
+function yearOfCotizacion(c) {
+  const m = /^(?:C-)?(\d{4})-/.exec(String(c.numero || "")) || /^(\d{4})-/.exec(String(c.fecha || ""));
+  return m ? Number(m[1]) : new Date().getFullYear();
+}
+
+// Muestra un año a la vez. Sin indicar otro, abre el año actual.
+Views.renderGuardadas = function (year) {
   const el = document.getElementById("view-guardadas");
 
   el.innerHTML = `
@@ -1697,6 +1704,7 @@ Views.renderGuardadas = function () {
       <h2>Cotizaciones guardadas</h2>
       <span class="back" onclick="Router.go('home')">← Volver al inicio</span>
     </div>
+    <div class="year-tabs" id="cotYears" role="group" aria-label="Año de las cotizaciones"></div>
     <div class="card">
       <div class="search-bar search-bar-dual">
         <input id="cotSearch" placeholder="Buscar por N.°, cliente o asesor..." autocomplete="off">
@@ -1717,12 +1725,34 @@ Views.renderGuardadas = function () {
   let sortAsc = false;
   let currentSearch = "";
   let currentProductSearch = "";
+  let currentYear = year || new Date().getFullYear();
+
+  function selectYear(y) {
+    currentYear = y;
+    paint();
+  }
+
+  function paintYears(all) {
+    const hoy = new Date();
+    const years = new Set([...all.map(yearOfCotizacion), hoy.getFullYear(), currentYear]);
+    if (hoy.getMonth() === 11) years.add(hoy.getFullYear() + 1); // en diciembre ya se ve el año que viene
+    const box = document.getElementById("cotYears");
+    box.innerHTML = [...years].sort((a, b) => b - a).map(y => `
+      <button type="button" class="year-tab ${y === currentYear ? "active" : ""}" data-year="${y}" aria-pressed="${y === currentYear}">
+        ${y} <span>${all.filter(c => yearOfCotizacion(c) === y).length}</span>
+      </button>
+    `).join("");
+    box.querySelectorAll("[data-year]").forEach(b => b.addEventListener("click", () => selectYear(Number(b.dataset.year))));
+    document.getElementById("cotSearch").placeholder = `Buscar en ${currentYear} por N.°, cliente o asesor...`;
+    document.getElementById("cotProductSearch").placeholder = `Buscar en ${currentYear} por producto o código...`;
+  }
 
   function paint() {
     const list = document.getElementById("cotList");
     if (!list) return;
 
     let cots = DB.getCotizaciones().slice();
+    paintYears(cots);
     const q = norm(currentSearch).trim();
     if (q) {
       cots = cots.filter(c =>
@@ -1740,6 +1770,16 @@ Views.renderGuardadas = function () {
         )
       );
     }
+
+    // La búsqueda es solo del año elegido; las coincidencias de otros años se avisan aparte
+    const otrosAnios = {};
+    if (q || qp) {
+      cots.forEach(c => {
+        const y = yearOfCotizacion(c);
+        if (y !== currentYear) otrosAnios[y] = (otrosAnios[y] || 0) + 1;
+      });
+    }
+    cots = cots.filter(c => yearOfCotizacion(c) === currentYear);
 
     // Ordenamiento por columna
     cots.sort((a, b) => {
@@ -1772,7 +1812,11 @@ Views.renderGuardadas = function () {
     });
 
     if (!cots.length) {
-      list.innerHTML = `<div class="empty"><div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg></div>Sin resultados</div>`;
+      list.innerHTML = `<div class="empty"><div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg></div>${q || qp ? `Sin resultados en ${currentYear}` : `Todavía no hay cotizaciones de ${currentYear}`}${
+        Object.keys(otrosAnios).sort((a, b) => b - a).map(y => `
+        <div style="margin-top:12px"><button type="button" class="btn btn-ghost" data-otro-year="${y}">Ver ${otrosAnios[y]} en ${y}</button></div>`).join("")
+      }</div>`;
+      list.querySelectorAll("[data-otro-year]").forEach(b => b.addEventListener("click", () => selectYear(Number(b.dataset.otroYear))));
       return;
     }
 
@@ -1972,7 +2016,7 @@ Views.renderNueva = function (numeroToLoad) {
       <button type="button" class="btn btn-accent" id="btnGuardarPdf" onclick="Cotizador.save(true)">${isEdit ? "Guardar cambios y descargar PDF" : "Guardar y generar PDF"}</button>
       ${isEdit ? `<button type="button" class="btn btn-danger" id="btnEliminar" onclick="Cotizador.remove()">Eliminar cotización</button>` : ""}
       ${isEdit ? `<button type="button" class="btn btn-ghost" id="btnDuplicar" style="border-color:#bae6fd;color:#0369a1;" onclick="Cotizador.duplicate()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg> Duplicar cotización</button>` : ""}
-      <button type="button" class="btn btn-ghost" onclick="Router.go('guardadas')" style="margin-left:auto">Ver cotizaciones guardadas</button>
+      <button type="button" class="btn btn-ghost" onclick="Router.go('guardadas'${isEdit ? `, { year: ${yearOfCotizacion(existing)} }` : ""})" style="margin-left:auto">Ver cotizaciones guardadas</button>
     </div>
   `;
 
@@ -2427,7 +2471,7 @@ const Cotizador = {
       const otras = DB.getCotizaciones().filter(c => c.numero !== numero);
       if (!data.length) {
         DB.setCotizaciones(otras);
-        if (Router.current === "guardadas") Views.renderGuardadas();
+        if (Router.current === "guardadas") Views.renderGuardadas(yearOfCotizacion({ numero }));
         return toast(`La cotización ${numero} ya no existe: fue eliminada desde otro equipo.`, true, 6000);
       }
       DB.setCotizaciones([...otras, cotizacionFromDb(data[0])]);
@@ -2645,7 +2689,7 @@ const Cotizador = {
         await this.writePdf(record, pdfBlob, pdfTarget);
       }
 
-      Router.go("guardadas");
+      Router.go("guardadas", { year: yearOfCotizacion(record) });
     } catch (err) {
       console.error("Error al guardar cotización:", err);
       toast("Error al guardar: " + (err.message || err), true);
@@ -2800,7 +2844,7 @@ const Cotizador = {
       }
       DB.setCotizaciones(DB.getCotizaciones().filter(c => String(c.numero || "").trim() !== String(numero).trim()));
       toast(`✅ Cotización ${numero} eliminada`);
-      Router.go("guardadas");
+      Router.go("guardadas", { year: yearOfCotizacion({ numero }) });
     } catch (e) {
       console.error("Error al eliminar cotización:", e);
       toast("Error al eliminar: " + (e.message || e), true);
