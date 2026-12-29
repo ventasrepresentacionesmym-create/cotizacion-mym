@@ -512,20 +512,7 @@ const DataSync = {
   },
 
   async _fetchTable(table) {
-    const sb = getSb();
-    const rows = [];
-    let from = 0;
-    const step = 1000;
-    for (;;) {
-      const orderCol = table === "productos" ? "codigo" : "nombre";
-      const { data, error } = await sb.from(table).select("*").order(orderCol).range(from, from + step - 1);
-      if (error) throw new Error(`No se pudo leer la tabla ${table}: ${error.message}`);
-      if (!data || !data.length) break;
-      rows.push(...data);
-      if (data.length < step) break;
-      from += step;
-    }
-    return rows;
+    return fetchAllRows(getSb(), table, "*", table === "productos" ? "codigo" : "nombre");
   },
 
   async _countTable(table) {
@@ -727,6 +714,53 @@ function bumpNumero(numero) {
   const parts = String(numero || "").split("-");
   parts[parts.length - 1] = String((Number(parts[parts.length - 1]) || 0) + 1);
   return parts.join("-");
+}
+
+// Lee una tabla completa por páginas. Si la nube falla lanza un error, para que
+// nunca se tome una lectura incompleta como si fueran todos los datos.
+async function fetchAllRows(sb, table, columns, orderCol, ascending = true) {
+  const rows = [];
+  const step = 1000;
+  for (let from = 0; ; from += step) {
+    const { data, error } = await sb.from(table).select(columns)
+      .order(orderCol, { ascending })
+      .order("id") // desempate: evita repetir u omitir filas entre páginas
+      .range(from, from + step - 1);
+    if (error) throw new Error(`No se pudo leer la tabla ${table}: ${error.message}`);
+    rows.push(...(data || []));
+    if (!data || data.length < step) return rows;
+  }
+}
+
+// Convierte una fila de la nube al formato que usa la página
+function cotizacionFromDb(c) {
+  const hasItemImages = Array.isArray(c.items) && c.items.some(it => it.imagen && String(it.imagen).trim().length > 0);
+  let obsGen = c.observaciones || "";
+  let obsProd = "";
+  const m = obsGen.match(/^\[OBS_PRODUCTOS\]([\s\S]*?)\[\/OBS_PRODUCTOS\]\s*/);
+  if (m) {
+    obsProd = m[1].trim();
+    obsGen = obsGen.slice(m[0].length).trim();
+  }
+  return {
+    numero: c.numero,
+    fecha: c.fecha,
+    cliente: c.cliente_nombre,
+    nit: c.cliente_nit,
+    ciudad: c.cliente_ciudad,
+    contacto: c.contacto || "",
+    asesor: c.asesor_nombre,
+    tiempoEntrega: c.tiempo_entrega,
+    formaPago: c.forma_pago,
+    validez: c.validez,
+    observaciones: obsGen,
+    observacionesProductos: c.observaciones_productos || obsProd || "",
+    subtotal: Number(c.subtotal) || 0,
+    iva: Number(c.iva) || 0,
+    total: Number(c.total) || 0,
+    showImages: Boolean(c.show_images === true || hasItemImages),
+    items: c.items || []
+  };
 }
 
 // Último consecutivo real en la nube (null si no se pudo consultar)
@@ -1142,136 +1176,12 @@ const AppInit = {
     }
 
     try {
-      // Carga en paralelo de asesores, clientes, cotizaciones y productos
-      const [dbAsesoresRes, allClientes, allCotizaciones, productsRes] = await Promise.all([
-        sb.from("asesores").select("nombre").order("nombre"),
-        (async () => {
-          let clientes = [];
-          let fromC = 0;
-          const stepC = 1000;
-          let hasMoreC = true;
-          while (hasMoreC) {
-            const { data: chunkC, error: errC } = await sb.from("clientes")
-              .select("nombre, ciudad, nit")
-              .order("nombre")
-              .range(fromC, fromC + stepC - 1);
-            if (errC || !chunkC || !chunkC.length) {
-              hasMoreC = false;
-            } else {
-              clientes.push(...chunkC);
-              if (chunkC.length < stepC) hasMoreC = false;
-              else fromC += stepC;
-            }
-          }
-          return clientes;
-        })(),
-        (async () => {
-          let cotizaciones = [];
-          let fromCot = 0;
-          const stepCot = 1000;
-          let hasMoreCot = true;
-          while (hasMoreCot) {
-            const { data: chunkCot, error: errCot } = await sb.from("cotizaciones")
-              .select("*")
-              .order("created_at", { ascending: false })
-              .range(fromCot, fromCot + stepCot - 1);
-            if (errCot || !chunkCot || !chunkCot.length) {
-              hasMoreCot = false;
-            } else {
-              cotizaciones.push(...chunkCot);
-              if (chunkCot.length < stepCot) hasMoreCot = false;
-              else fromCot += stepCot;
-            }
-          }
-          return cotizaciones;
-        })(),
-        (async () => {
-          let products = [];
-          let from = 0;
-          const step = 1000;
-          let hasMore = true;
-          let latestUpdated = null;
-          while (hasMore) {
-            const { data: dbProd, error } = await sb.from("productos")
-              .select("codigo, descripcion, iva_pct, existencia, costo, proveedor, updated_at")
-              .order("codigo", { ascending: true })
-              .range(from, from + step - 1);
-            if (error || !dbProd || !dbProd.length) {
-              hasMore = false;
-            } else {
-              products.push(...dbProd);
-              dbProd.forEach(p => {
-                if (p && p.updated_at && (!latestUpdated || String(p.updated_at) > String(latestUpdated))) {
-                  latestUpdated = p.updated_at;
-                }
-              });
-              if (dbProd.length < step) hasMore = false;
-              else from += step;
-            }
-          }
-          return { products, latestUpdated };
-        })()
+      // Si algo falla se conserva lo que ya había en pantalla y en la caché local
+      const [cotizaciones] = await Promise.all([
+        fetchAllRows(sb, "cotizaciones", "*", "created_at", false),
+        this.loadCatalog(sb)
       ]);
-
-      // 1. Asesores
-      STATE.cyp.asesores = (dbAsesoresRes && dbAsesoresRes.data && Array.isArray(dbAsesoresRes.data))
-        ? dbAsesoresRes.data.map(a => a.nombre)
-        : [];
-
-      // 2. Clientes
-      STATE.cyp.clientes = (allClientes || []).map(c => ({ cliente: c.nombre, ciudad: c.ciudad, nit: c.nit }));
-
-      // 3. Cotizaciones
-      STATE.cotizaciones = (allCotizaciones || []).map(c => {
-        const hasItemImages = Array.isArray(c.items) && c.items.some(it => it.imagen && String(it.imagen).trim().length > 0);
-        let obsGen = c.observaciones || "";
-        let obsProd = "";
-        const m = obsGen.match(/^\[OBS_PRODUCTOS\]([\s\S]*?)\[\/OBS_PRODUCTOS\]\s*/);
-        if (m) {
-          obsProd = m[1].trim();
-          obsGen = obsGen.slice(m[0].length).trim();
-        }
-        return {
-          numero: c.numero,
-          fecha: c.fecha,
-          cliente: c.cliente_nombre,
-          nit: c.cliente_nit,
-          ciudad: c.cliente_ciudad,
-          contacto: c.contacto || "",
-          asesor: c.asesor_nombre,
-          tiempoEntrega: c.tiempo_entrega,
-          formaPago: c.forma_pago,
-          validez: c.validez,
-          observaciones: obsGen,
-          observacionesProductos: c.observaciones_productos || obsProd || "",
-          subtotal: Number(c.subtotal) || 0,
-          iva: Number(c.iva) || 0,
-          total: Number(c.total) || 0,
-          showImages: Boolean(c.show_images === true || hasItemImages),
-          items: c.items || []
-        };
-      });
-
-      // 4. Productos
-      const allProducts = (productsRes && productsRes.products) || [];
-      STATE.datos = allProducts.map(p => {
-        const rawIva = Number(p.iva_pct) || 0;
-        const ivaPct = rawIva > 1 ? rawIva / 100 : rawIva;
-        return [
-          p.codigo,
-          p.descripcion,
-          ivaPct,
-          Number(p.existencia) || 0,
-          Number(p.costo) || 0,
-          p.proveedor || ""
-        ];
-      });
-
-      if (productsRes && productsRes.latestUpdated) {
-        STATE.lastUpdate = productsRes.latestUpdated;
-      } else if (allProducts.length === 0) {
-        STATE.lastUpdate = null;
-      }
+      STATE.cotizaciones = cotizaciones.map(cotizacionFromDb);
 
       persistStateLocal();
       console.log(`✅ Conectado a Supabase: ${STATE.datos.length} productos, ${STATE.cyp.clientes.length} clientes, ${STATE.cyp.asesores.length} asesores, ${STATE.cotizaciones.length} cotizaciones.`);
@@ -1295,66 +1205,31 @@ const AppInit = {
     }
   },
 
-  // Recarga solo catálogo (productos + clientes + asesores) sin tocar cotizaciones en edición
+  // Trae asesores, clientes y productos
+  async loadCatalog(sb) {
+    const [asesores, clientes, productos] = await Promise.all([
+      fetchAllRows(sb, "asesores", "nombre", "nombre"),
+      fetchAllRows(sb, "clientes", "nombre, ciudad, nit", "nombre"),
+      fetchAllRows(sb, "productos", "codigo, descripcion, iva_pct, existencia, costo, proveedor, updated_at", "codigo")
+    ]);
+
+    STATE.cyp.asesores = asesores.map(a => a.nombre);
+    STATE.cyp.clientes = clientes.map(c => ({ cliente: c.nombre, ciudad: c.ciudad, nit: c.nit }));
+    STATE.datos = productos.map(p => {
+      const rawIva = Number(p.iva_pct) || 0;
+      return [p.codigo, p.descripcion, rawIva > 1 ? rawIva / 100 : rawIva,
+        Number(p.existencia) || 0, Number(p.costo) || 0, p.proveedor || ""];
+    });
+    STATE.lastUpdate = productos.reduce((max, p) =>
+      p.updated_at && (!max || String(p.updated_at) > String(max)) ? p.updated_at : max, null);
+  },
+
+  // Recarga solo el catálogo, sin tocar cotizaciones en edición
   async bootCatalog() {
     const sb = getSb();
     if (!sb) return;
     try {
-      const [dbAsesoresRes, allClientes, productsRes] = await Promise.all([
-        sb.from("asesores").select("nombre").order("nombre"),
-        (async () => {
-          let clientes = [];
-          let fromC = 0;
-          let hasMoreC = true;
-          while (hasMoreC) {
-            const { data: chunkC, error: errC } = await sb.from("clientes")
-              .select("nombre, ciudad, nit").order("nombre").range(fromC, fromC + 999);
-            if (errC || !chunkC || !chunkC.length) { hasMoreC = false; }
-            else {
-              clientes.push(...chunkC);
-              if (chunkC.length < 1000) hasMoreC = false;
-              else fromC += 1000;
-            }
-          }
-          return clientes;
-        })(),
-        (async () => {
-          let products = [];
-          let from = 0;
-          let hasMore = true;
-          let latestUpdated = null;
-          while (hasMore) {
-            const { data: dbProd, error } = await sb.from("productos")
-              .select("codigo, descripcion, iva_pct, existencia, costo, proveedor, updated_at")
-              .order("codigo", { ascending: true })
-              .range(from, from + 999);
-            if (error || !dbProd || !dbProd.length) { hasMore = false; }
-            else {
-              products.push(...dbProd);
-              dbProd.forEach(p => {
-                if (p && p.updated_at && (!latestUpdated || String(p.updated_at) > String(latestUpdated))) {
-                  latestUpdated = p.updated_at;
-                }
-              });
-              if (dbProd.length < 1000) hasMore = false;
-              else from += 1000;
-            }
-          }
-          return { products, latestUpdated };
-        })()
-      ]);
-
-      STATE.cyp.asesores = (dbAsesoresRes && dbAsesoresRes.data && Array.isArray(dbAsesoresRes.data))
-        ? dbAsesoresRes.data.map(a => a.nombre) : [];
-      STATE.cyp.clientes = (allClientes || []).map(c => ({ cliente: c.nombre, ciudad: c.ciudad, nit: c.nit }));
-
-      const allProducts = (productsRes && productsRes.products) || [];
-      STATE.datos = allProducts.map(p => {
-        const rawIva = Number(p.iva_pct) || 0;
-        return [p.codigo, p.descripcion, rawIva > 1 ? rawIva / 100 : rawIva,
-          Number(p.existencia) || 0, Number(p.costo) || 0, p.proveedor || ""];
-      });
-      if (productsRes && productsRes.latestUpdated) STATE.lastUpdate = productsRes.latestUpdated;
+      await this.loadCatalog(sb);
       persistStateLocal();
     } catch (e) {
       console.error("Error recargando catálogo:", e);
@@ -1444,7 +1319,7 @@ Views.renderActualizarExcel = async function () {
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Cambiar carpeta
             </button>
           ` : ""}
-          <label class="btn btn-ghost" style="cursor:pointer;margin:0" title="Selecciona los 2 archivos XLS manualmente">
+          <label class="btn btn-ghost" style="cursor:pointer;margin:0" title="Selecciona los 3 archivos XLS manualmente">
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9.500 14.500L12 12l2.500 2.500"/></svg> Subir archivos Excel manualmente
             <input type="file" id="manualFileInput" multiple accept=".xls,.html,.xlsx" style="display:none">
           </label>
@@ -1905,7 +1780,7 @@ Views.renderGuardadas = function () {
     `).join("");
 
     list.querySelectorAll(".list-row[data-numero]").forEach(row => {
-      row.addEventListener("click", () => Router.go("nueva", { record: row.dataset.numero }));
+      row.addEventListener("click", () => Cotizador.open(row.dataset.numero));
     });
   }
 
@@ -1936,6 +1811,8 @@ Views.renderGuardadas = function () {
   });
 
   paint();
+  // Si la carga inicial aún no termina, actualizar la lista cuando llegue
+  if (AppInit.ready) AppInit.ready.then(paint);
 };
 
 /* ---------- 📝 NUEVA / EDITAR COTIZACIÓN ---------- */
@@ -2527,6 +2404,35 @@ const Cotizador = {
     return { ok: false, error: lastError || "No se pudo actualizar la cotización" };
   },
 
+  // Abre una cotización guardada con su versión actual de la nube. La copia local no tiene
+  // las fotos y puede estar atrasada: editarla borraría fotos o cambios hechos en otro equipo.
+  async open(numero) {
+    if (!this._lock()) return;
+    try {
+      await this._waitReady();
+      const sb = getSb();
+      const { data, error } = sb
+        ? await sb.from("cotizaciones").select("*").eq("numero", numero)
+        : { error: true };
+      if (error) {
+        return toast(`No se pudo abrir ${numero}: no hay conexión con la nube. Revisa tu internet e intenta de nuevo.`, true, 6000);
+      }
+      const otras = DB.getCotizaciones().filter(c => c.numero !== numero);
+      if (!data.length) {
+        DB.setCotizaciones(otras);
+        if (Router.current === "guardadas") Views.renderGuardadas();
+        return toast(`La cotización ${numero} ya no existe: fue eliminada desde otro equipo.`, true, 6000);
+      }
+      DB.setCotizaciones([...otras, cotizacionFromDb(data[0])]);
+      if (Router.current === "guardadas") Router.go("nueva", { record: numero });
+    } catch (e) {
+      console.error("Error al abrir cotización:", e);
+      toast(`No se pudo abrir ${numero}: ${e.message || e}`, true);
+    } finally {
+      this._unlock();
+    }
+  },
+
   collect() {
     return {
       cliente: (document.getElementById("f_cliente") ? document.getElementById("f_cliente").value : "").trim(),
@@ -2911,7 +2817,7 @@ const Cotizador = {
     const res = await FolderSaver.deliver(blob, filename, prepared);
 
     if (!res.ok) {
-      toast(`⚠️ No se pudo guardar el archivo ${filename}. La cotización sí quedó guardada en la nube; vuelve a intentar el PDF desde "Archivo → Guardar como" o revisa la carpeta configurada.`, true, 9000);
+      toast(`⚠️ No se pudo guardar el archivo ${filename}. La cotización sí quedó guardada en la nube; ábrela y vuelve a generar el PDF, o revisa la carpeta configurada.`, true, 9000);
       return false;
     }
 
