@@ -182,9 +182,9 @@ const FolderSaver = {
     try {
       const h = await this._getHandle();
       if (h) {
-        btn.innerHTML = `📁 Carpeta: ${h.name} <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-left:4px;" title="Carpeta conectada"></span>`;
+        btn.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Carpeta: ${h.name} <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-left:4px;" title="Carpeta conectada"></span>`;
       } else {
-        btn.innerHTML = `📁 Carpeta PDF <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;margin-left:4px;" title="Pendiente de configurar"></span>`;
+        btn.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Carpeta PDF <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;margin-left:4px;" title="Pendiente de configurar"></span>`;
       }
     } catch (e) {}
   },
@@ -637,14 +637,14 @@ const DataSync = {
         const restaurado = await this._restoreBackup(backupProd, backupClie, vaciadas);
         mensajeRestaurado = restaurado
           ? " Se restauró la información anterior."
-          : " ⚠️ No se pudo restaurar automáticamente el respaldo; vuelve a sincronizar para completar los datos.";
+          : " No se pudo restaurar automáticamente el respaldo; vuelve a sincronizar para completar los datos.";
       }
       throw new Error(e.message + mensajeRestaurado);
     }
 
     onProgress({ pct: 95, msg: "Recargando catálogo actualizado..." });
     await AppInit.bootCatalog();
-    onProgress({ pct: 100, msg: "✅ ¡Base de datos actualizada con éxito!" });
+    onProgress({ pct: 100, msg: "¡Base de datos actualizada con éxito!" });
 
     return {
       productos: productos.length,
@@ -774,7 +774,9 @@ const DEFAULT_OBSERVACIONES_PRODUCTOS =
 function toast(msg, isError, duration) {
   const t = document.getElementById("toast");
   if (!t) return;
-  t.textContent = msg;
+  const m = /^(✅|⚠️|❌|⏳)\s*/u.exec(String(msg));
+  t.textContent = m ? String(msg).slice(m[0].length) : msg;
+  if (m || isError) t.insertAdjacentHTML("afterbegin", isError || (m && m[1] === "⚠️") ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500L22 20.500H2zM12 10v5M12 17.800v.1"/></svg>' : m[1] === "⏳" ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' : '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.500l2.700 2.700L16 9.500"/></svg>');
   t.className = "toast show" + (isError ? " error" : "");
   clearTimeout(toast._h);
   toast._h = setTimeout(() => t.classList.remove("show"), duration || 3500);
@@ -1406,23 +1408,23 @@ Views.renderActualizarExcel = async function () {
       <div class="data-summary-box">
         <div class="data-metric">
           <div class="data-metric-val" id="metricProd">${totalProd.toLocaleString("es-CO")}</div>
-          <div class="data-metric-lbl">📦 Productos</div>
+          <div class="data-metric-lbl"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg> Productos</div>
         </div>
         <div class="data-metric">
           <div class="data-metric-val" id="metricClie">${totalClie.toLocaleString("es-CO")}</div>
-          <div class="data-metric-lbl">👥 Clientes</div>
+          <div class="data-metric-lbl"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.1.8 3.5 2.8 3.5 5.6"/></svg> Clientes</div>
         </div>
         <div class="data-metric" style="grid-column: span 1;">
           <div class="data-metric-val" id="metricFecha" style="font-size:14.5px;font-weight:700;margin-top:4px;color:var(--teal-700)">${fechaStr}</div>
-          <div class="data-metric-lbl" style="margin-top:4px">🕒 Última Actualización</div>
+          <div class="data-metric-lbl" style="margin-top:4px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Última Actualización</div>
         </div>
       </div>
 
       <!-- Sincronizador Web desde Dropbox / Carpeta Local -->
       <div class="sync-card">
         <div class="sync-title">
-          <span>⚡ Actualizar desde Dropbox / Carpeta Local</span>
-          ${folderName ? `<span class="sync-folder-info" id="badgeFolderName">📁 Carpeta: ${esc(folderName)}</span>` : `<span class="sync-folder-info" id="badgeFolderName" style="display:none"></span>`}
+          <span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v5h-5M3 20v-5h5"/><path d="M20 9a8.5 8.5 0 0 0-15-2.500M4 15a8.5 8.5 0 0 0 15 2.500"/></svg> Actualizar desde Dropbox / Carpeta Local</span>
+          ${folderName ? `<span class="sync-folder-info" id="badgeFolderName"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Carpeta: ${esc(folderName)}</span>` : `<span class="sync-folder-info" id="badgeFolderName" style="display:none"></span>`}
         </div>
         <div class="sync-desc">
           Coloca los archivos <b>Listado_de_articulos.xls</b> (catálogo completo con y sin existencias), <b>Resumen_de_existencias_UC.xls</b> (costos y existencias) y <b>Directorio.xls</b> (clientes) en la carpeta y presiona el botón para sincronizar.
@@ -1436,17 +1438,17 @@ Views.renderActualizarExcel = async function () {
         <div class="sync-actions">
           ${hasFSA ? `
             <button class="btn btn-accent" id="btnSyncFolder" style="padding:10px 18px;font-size:13.5px">
-              ⚡ Sincronizar desde carpeta Dropbox
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v5h-5M3 20v-5h5"/><path d="M20 9a8.5 8.5 0 0 0-15-2.500M4 15a8.5 8.5 0 0 0 15 2.500"/></svg> Sincronizar desde carpeta Dropbox
             </button>
             <button class="btn btn-ghost" id="btnChangeDataFolder" title="Cambiar la carpeta de origen">
-              📁 Cambiar carpeta
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Cambiar carpeta
             </button>
           ` : ""}
           <label class="btn btn-ghost" style="cursor:pointer;margin:0" title="Selecciona los 2 archivos XLS manualmente">
-            📄 Subir archivos Excel manualmente
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9.500 14.500L12 12l2.500 2.500"/></svg> Subir archivos Excel manualmente
             <input type="file" id="manualFileInput" multiple accept=".xls,.html,.xlsx" style="display:none">
           </label>
-          <button class="btn btn-ghost" id="btnReloadSupabase" style="margin-left:auto">🔄 Recargar datos</button>
+          <button class="btn btn-ghost" id="btnReloadSupabase" style="margin-left:auto"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v6h-6"/><path d="M20.500 15a9 9 0 1 1-2-9.500L21 10"/></svg> Recargar datos</button>
         </div>
       </div>
     </div>
@@ -1487,7 +1489,7 @@ Views.renderActualizarExcel = async function () {
   // Sincronización desde Carpeta (Dropbox)
   if (btnSync) {
     btnSync.addEventListener("click", async () => {
-      const origLabel = btnSync.textContent;
+      const origLabel = btnSync.innerHTML;
       btnSync.disabled = true;
       btnSync.textContent = "Sincronizando...";
       if (btnChange) btnChange.disabled = true;
@@ -1501,16 +1503,16 @@ Views.renderActualizarExcel = async function () {
         const saved = await DataSync.getSavedFolder();
         if (saved && document.getElementById("badgeFolderName")) {
           const b = document.getElementById("badgeFolderName");
-          b.textContent = `📁 Carpeta: ${saved.name}`;
+          b.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Carpeta: ${esc(saved.name)}`;
           b.style.display = "inline-flex";
         }
       } catch (err) {
         console.error("Error en sincronización:", err);
-        showProgress(100, "❌ " + err.message);
+        showProgress(100, err.message);
         toast(err.message, true);
       } finally {
         btnSync.disabled = false;
-        btnSync.textContent = origLabel;
+        btnSync.innerHTML = origLabel;
         if (btnChange) btnChange.disabled = false;
         if (btnReload) btnReload.disabled = false;
         hideProgress();
@@ -1525,7 +1527,7 @@ Views.renderActualizarExcel = async function () {
         const handle = await DataSync.pickFolder();
         const b = document.getElementById("badgeFolderName");
         if (b) {
-          b.textContent = `📁 Carpeta: ${handle.name}`;
+          b.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Carpeta: ${esc(handle.name)}`;
           b.style.display = "inline-flex";
         }
         toast(`✅ Carpeta configurada: ${handle.name}`);
@@ -1550,7 +1552,7 @@ Views.renderActualizarExcel = async function () {
         toast(`✅ ¡Éxito! Sincronizados ${result.productos.toLocaleString("es-CO")} productos y ${result.clientes.toLocaleString("es-CO")} clientes.`);
       } catch (err) {
         console.error("Error en subida manual:", err);
-        showProgress(100, "❌ " + err.message);
+        showProgress(100, err.message);
         toast(err.message, true);
       } finally {
         if (btnSync) btnSync.disabled = false;
@@ -1587,7 +1589,7 @@ Views.renderActualizarExcel = async function () {
         toast("Error al conectar con la nube: " + e.message, true);
       } finally {
         btnReload.disabled = false;
-        btnReload.textContent = "🔄 Recargar datos";
+        btnReload.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v6h-6"/><path d="M20.500 15a9 9 0 1 1-2-9.500L21 10"/></svg> Recargar datos';
       }
     });
   }
@@ -1888,7 +1890,7 @@ Views.renderGuardadas = function () {
     });
 
     if (!cots.length) {
-      list.innerHTML = `<div class="empty"><div class="ic">🔍</div>Sin resultados</div>`;
+      list.innerHTML = `<div class="empty"><div class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg></div>Sin resultados</div>`;
       return;
     }
 
@@ -2025,7 +2027,7 @@ Views.renderNueva = function (numeroToLoad) {
           <h3 style="margin:0;font-size:15px;color:var(--azul-950)">Productos</h3>
           <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--azul-950);cursor:pointer;text-transform:none;margin:0;background:#f1f5f9;padding:5px 12px;border-radius:20px;border:1px solid #cbd5e1;user-select:none;">
             <input type="checkbox" id="toggle_imagenes" ${showImages ? "checked" : ""} style="width:15px;height:15px;accent-color:var(--teal-700);cursor:pointer;margin:0;">
-            <span>📸 Mostrar columna de imágenes</span>
+            <span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.800"/><path d="M21 16l-5-5-9 9"/></svg> Mostrar columna de imágenes</span>
           </label>
         </div>
         <div style="display:flex;gap:8px;">
@@ -2085,7 +2087,7 @@ Views.renderNueva = function (numeroToLoad) {
       <button type="button" class="btn btn-ghost" id="btnGuardar" onclick="Cotizador.save(false)">${isEdit ? "Guardar cambios" : "Guardar cotización"}</button>
       <button type="button" class="btn btn-accent" id="btnGuardarPdf" onclick="Cotizador.save(true)">${isEdit ? "Guardar cambios y descargar PDF" : "Guardar y generar PDF"}</button>
       ${isEdit ? `<button type="button" class="btn btn-danger" id="btnEliminar" onclick="Cotizador.remove()">Eliminar cotización</button>` : ""}
-      ${isEdit ? `<button type="button" class="btn btn-ghost" id="btnDuplicar" style="border-color:#bae6fd;color:#0369a1;" onclick="Cotizador.duplicate()">📋 Duplicar cotización</button>` : ""}
+      ${isEdit ? `<button type="button" class="btn btn-ghost" id="btnDuplicar" style="border-color:#bae6fd;color:#0369a1;" onclick="Cotizador.duplicate()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg> Duplicar cotización</button>` : ""}
       <button type="button" class="btn btn-ghost" onclick="Router.go('guardadas')" style="margin-left:auto">Ver cotizaciones guardadas</button>
     </div>
   `;
@@ -2227,7 +2229,7 @@ const ItemsUI = {
                   <img src="${esc(it.imagen)}" class="img-thumb-preview" alt="Foto">
                   <button type="button" class="img-thumb-remove" data-i="${i}" title="Quitar imagen">✕</button>
                 ` : `
-                  <span class="img-thumb-placeholder">📷</span>
+                  <span class="img-thumb-placeholder"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.800"/><path d="M21 16l-5-5-9 9"/></svg></span>
                 `}
               </div>
             </div>
@@ -2417,14 +2419,14 @@ const Cotizador = {
         b.style.opacity = "0.6";
         b.style.pointerEvents = "none";
         if (id === activeBtnId && busyText) {
-          if (!b.dataset.origText) b.dataset.origText = b.textContent;
+          if (!b.dataset.origText) b.dataset.origText = b.innerHTML;
           b.textContent = busyText;
         }
       } else {
         b.style.opacity = "";
         b.style.pointerEvents = "";
         if (b.dataset.origText) {
-          b.textContent = b.dataset.origText;
+          b.innerHTML = b.dataset.origText;
           delete b.dataset.origText;
         }
       }
@@ -2611,7 +2613,7 @@ const Cotizador = {
     if (enCero.length > maxLista) lista.push(`• y ${enCero.length - maxLista} más`);
 
     const seguir = confirm(
-      `⚠️ Hay ${enCero.length} producto(s) con precio en $0:\n\n${lista.join("\n")}\n\n` +
+      `Hay ${enCero.length} producto(s) con precio en $0:\n\n${lista.join("\n")}\n\n` +
       "Aceptar: generar el PDF así.\nCancelar: volver y corregir el precio."
     );
     if (seguir) return true;
