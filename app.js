@@ -26,8 +26,11 @@ function getSb() {
 const FolderSaver = {
   DB_NAME: "CotizadorFS",
   DB_STORE: "handles",
-  DB_KEY: "pdfFolder_2026_dropbox_v3",
-  RESET_FLAG: "fs_reset_v2026_dropbox_v3",
+  // Al cambiar de carpeta (por ejemplo, cada año): actualizar estos tres valores y la ruta en index.html.
+  // Así cada equipo olvida la carpeta anterior y pide elegir la nueva.
+  DB_KEY: "pdfFolder_2027",
+  RESET_FLAG: "fs_reset_2027",
+  FOLDER_NAME: "COTIZACIONES",
 
   // Abre (o crea) la base IndexedDB donde guardamos los handles de carpetas
   _openIDB() {
@@ -212,10 +215,14 @@ const FolderSaver = {
     }
     try {
       const dirHandle = await window.showDirectoryPicker({
-        id: "cotizacion-nueva-dropbox",
+        id: "pdf-cotizaciones-2027",
         mode: "readwrite",
         startIn: "documents"
       });
+      if (dirHandle.name !== this.FOLDER_NAME && !confirm(
+        `Elegiste la carpeta "${dirHandle.name}", pero los PDF van en "${this.FOLDER_NAME}".\n\n` +
+        "Aceptar: usar esta carpeta de todas formas.\nCancelar: no cambiar nada y elegir de nuevo."
+      )) return this.openModal();
       await this._saveHandle(dirHandle);
       await this.updateStatusUI();
       toast(`✅ Carpeta configurada: ${dirHandle.name}`);
@@ -243,7 +250,7 @@ const DataSync = {
       throw new Error("Tu navegador no soporta seleccionar carpetas directamente. Usa el selector de archivos manual.");
     }
     const handle = await window.showDirectoryPicker({
-      id: "cotizaciones-datos",
+      id: "datos-cotizaciones-2027",
       mode: "read",
       startIn: "documents"
     });
@@ -1302,7 +1309,7 @@ Views.renderActualizarExcel = async function () {
           ${folderName ? `<span class="sync-folder-info" id="badgeFolderName"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Carpeta: ${esc(folderName)}</span>` : `<span class="sync-folder-info" id="badgeFolderName" style="display:none"></span>`}
         </div>
         <div class="sync-desc">
-          Coloca los archivos <b>Listado_de_articulos.xls</b> (catálogo completo con y sin existencias), <b>Resumen_de_existencias_UC.xls</b> (costos y existencias) y <b>Directorio.xls</b> (clientes) en la carpeta y presiona el botón para sincronizar.
+          Coloca los archivos <b>Listado_de_articulos.xls</b> (catálogo completo con y sin existencias), <b>Resumen_de_existencias_UC.xls</b> (costos y existencias) y <b>Directorio.xls</b> (clientes) en la carpeta <b>AÑO 2027\\COTIZACIONES\\WEB</b> y presiona el botón para sincronizar.
         </div>
 
         <div class="sync-progress-wrap" id="syncProgressWrap">
