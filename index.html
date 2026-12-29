@@ -252,6 +252,11 @@ input[type=number] {
 .ico{width:1.2em;height:1.2em;flex:none;display:inline-block;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 .data-metric-lbl .ico,.sync-title .ico{color:var(--teal-700);margin-right:3px;}
 .toast .ico{margin-right:8px;}
+
+/* Órdenes de compra */
+.oc-ayuda{font-size:11.5px;color:var(--texto-suave);margin-top:4px;}
+.oc-aviso{border-color:#fde68a;background:#fffbeb;color:#92400e;font-size:13.5px;}
+@media(max-width:760px){.oc-table{min-width:760px;}.items-table-wrap:has(.oc-table){overflow-x:auto;min-height:340px;}}
 </style>
 </head>
 <body>
@@ -283,12 +288,28 @@ input[type=number] {
           </div>
           <div class="home-card-title">Cotizaciones guardadas</div>
         </div>
+
+        <div class="home-card" onclick="Router.go('orden')">
+          <div class="home-card-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.700 12.500h11L21 7H6"/></svg>
+          </div>
+          <div class="home-card-title">Nueva orden de compra</div>
+        </div>
+
+        <div class="home-card" onclick="Router.go('ordenes')">
+          <div class="home-card-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 2h6v4H9zM8 11h8M8 16h5"/></svg>
+          </div>
+          <div class="home-card-title">Órdenes de compra guardadas</div>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="view" id="view-nueva"></div>
   <div class="view" id="view-guardadas"></div>
+  <div class="view" id="view-orden"></div>
+  <div class="view" id="view-ordenes"></div>
   <div class="view" id="view-asesores"></div>
   <div class="view" id="view-actualizar-excel"></div>
 
@@ -322,6 +343,7 @@ input[type=number] {
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=20261229_anios"></script>
+<script src="app.js?v=20261229_ordenes"></script>
+<script src="ordenes.js?v=20261229"></script>
 </body>
 </html>

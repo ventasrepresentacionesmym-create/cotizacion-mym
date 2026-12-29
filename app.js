@@ -989,10 +989,12 @@ const Router = {
       const target = document.getElementById("view-" + view);
       if (target) target.classList.add("active");
       const shell = document.querySelector(".app-shell");
-      if (shell) shell.classList.toggle("wide-nueva", view === "nueva");
+      if (shell) shell.classList.toggle("wide-nueva", view === "nueva" || view === "orden");
       this.current = view;
       if (view === "nueva") Views.renderNueva(opts && opts.record);
       if (view === "guardadas") Views.renderGuardadas(opts && opts.year);
+      if (view === "orden") Views.renderOrden(opts && opts.id);
+      if (view === "ordenes") Views.renderOrdenes(opts && opts.year);
       if (view === "asesores") Views.renderAsesores();
       if (view === "actualizar-excel") Views.renderActualizarExcel();
       window.scrollTo({ top: 0, behavior: "smooth" });
